@@ -117,7 +117,16 @@
   if (convSel) convSel.addEventListener("change", convTick);
   var swapBtn = document.getElementById("w-swap");
   if (swapBtn) swapBtn.addEventListener("click", function () { convDir = convDir === "fwd" ? "rev" : "fwd"; convTick(); });
-  function getJSON(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); }).catch(function () { return null; }); }
+  // 8s timeout: the widget render waits on Promise.all of these calls, so one
+  // stalled API used to hold every row in shimmer (~30s first fill observed).
+  // A timed-out call resolves to null like any other failure, and its row shows "—".
+  function getJSON(url) {
+    var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 8000) : null;
+    var p = fetch(url, ctrl ? { signal: ctrl.signal } : {}).then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); }).catch(function () { return null; });
+    if (timer) p.then(function () { clearTimeout(timer); }, function () { clearTimeout(timer); });
+    return p;
+  }
   var usd = getJSON("https://open.er-api.com/v6/latest/USD").then(function (d) { return d && d.rates ? d.rates : null; });
   var gold = getJSON("https://api.gold-api.com/price/XAU").then(function (d) { return d && d.price ? d.price : null; });
   var wx = getJSON("https://api.open-meteo.com/v1/forecast?latitude=31.52,24.86,33.69,30.16,34.02,30.18,31.45&longitude=74.35,67.01,73.06,71.52,71.52,66.98,73.14&current=temperature_2m,weather_code&timezone=Asia%2FKarachi");
