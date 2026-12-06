@@ -361,7 +361,7 @@ def page(title, desc, canon, h1, body_html, json_ld, active="index.html", ticker
 {body_html}
 </main>
 {footer_html}
-<script src="script.js?v=20261128r1" defer></script>
+<script src="script.js?v=20261205r1" defer></script>
 <button id="totop" class="totop" type="button" aria-label="Back to top">↑</button>
 </body>
 </html>
@@ -640,11 +640,16 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!modal.hidd
     sm.append("</urlset>")
     (out_dir / "sitemap.xml").write_text("\n".join(sm), encoding="utf-8")
     (out_dir / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {BASE}/sitemap.xml\n", encoding="utf-8")
-    (out_dir / "404.html").write_text(page(
+    _404 = page(
         "Page not found — Pakistan Fast News", "This page does not exist on Pakistan Fast News.",
         BASE + "/", "Page not found",
         '<p>That page is gone. <a href="index.html">Back to the latest headlines →</a></p>',
-        json.dumps(site_ld, ensure_ascii=False)), encoding="utf-8")
+        json.dumps(site_ld, ensure_ascii=False))
+    # GitHub Pages serves 404.html under ANY missing path (e.g. /pakistan-fast-news/videos/xyz),
+    # so relative asset/link paths break there — make them absolute (2026-12-05 weekly fix).
+    _404 = re.sub(r'((?:href|src)=")(?!(?:https?:|/|#|data:|mailto:))([^"]*)"',
+                  r'\1/pakistan-fast-news/\2"', _404)
+    (out_dir / "404.html").write_text(_404, encoding="utf-8")
     print("built", today)
 
 if __name__ == "__main__":

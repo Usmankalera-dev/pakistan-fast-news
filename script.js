@@ -10,6 +10,27 @@
     }) + " PKT";
   }
   tick(); setInterval(tick, 30000);
+  // Live relative times: <time datetime="..."> text is frozen at build time,
+  // so recompute the "Xh ago" part client-side and keep ticking every 30s.
+  function relText(dt) {
+    var mins = Math.max(0, Math.floor((Date.now() - dt.getTime()) / 60000));
+    var ur = document.documentElement.lang && document.documentElement.lang.indexOf("ur") === 0;
+    if (mins < 1) return ur ? "ابھی" : "just now";
+    if (mins < 60) return ur ? mins + " منٹ پہلے" : mins + "m ago";
+    var h = Math.floor(mins / 60);
+    if (h < 24) return ur ? h + " گھنٹے پہلے" : h + "h ago";
+    return ur ? Math.floor(h / 24) + " دن پہلے" : Math.floor(h / 24) + "d ago";
+  }
+  function relTick() {
+    document.querySelectorAll("time[datetime]").forEach(function (el) {
+      var dt = new Date(el.getAttribute("datetime"));
+      if (isNaN(dt.getTime())) return;
+      var parts = el.textContent.split(" · ");
+      parts[0] = relText(dt);
+      el.textContent = parts.join(" · ");
+    });
+  }
+  relTick(); setInterval(relTick, 30000);
   var q = document.getElementById("q");
   if (q) q.addEventListener("input", function () {
     var v = q.value.toLowerCase();
@@ -156,7 +177,7 @@
         var sym = { GBP: "£", EUR: "€", SAR: "SR ", AED: "AED ", CNY: "¥", JPY: "¥", INR: "₹" };
         fxEl.innerHTML = '<span class="fxchips">' + ["GBP", "EUR", "SAR", "AED", "CNY", "JPY", "INR"].map(function (c) {
           var v = rates[c] ? pkr / rates[c] : null;
-          var label = (c === "JPY") ? "JPY ¥1 = " + (v ? fmt(v) : "—") : sym[c] + '1 = ' + (v ? fmt(v) : "—");
+          var label = (c === "JPY" || c === "CNY") ? c + " ¥1 = " + (v ? fmt(v) : "—") : sym[c] + '1 = ' + (v ? fmt(v) : "—");
           return '<span class="fxchip">' + label + '</span>';
         }).join("") + '</span>';
       } else { fxEl.textContent = "—"; }

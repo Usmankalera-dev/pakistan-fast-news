@@ -310,7 +310,7 @@ def page(title, desc, canon, h1, body_html, json_ld, active="index.html", ticker
 {body_html}
 </main>
 {footer_html}
-<script src="../script.js?v=20261128r1" defer></script>
+<script src="../script.js?v=20261205r1" defer></script>
 <button id="totop" class="totop" type="button" aria-label="اوپر جائیں">↑</button>
 </body>
 </html>
