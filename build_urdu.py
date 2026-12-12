@@ -125,6 +125,17 @@ def rel(dt, now):
         return f"{h} گھنٹے پہلے"
     return f"{h // 24} دن پہلے"
 
+UR_MONTHS = ["جنوری", "فروری", "مارچ", "اپریل", "مئی", "جون",
+             "جولائی", "اگست", "ستمبر", "اکتوبر", "نومبر", "دسمبر"]
+
+
+def ur_date(dt, with_time=False):
+    """Urdu date stamp: '12 دسمبر 2026, 07:07 صبح PKT' (was English month + AM/PM)."""
+    out = f"{dt.day:02d} {UR_MONTHS[dt.month - 1]} {dt.year}"
+    if with_time:
+        out += f", {dt.strftime('%I:%M')} {'صبح' if dt.hour < 12 else 'شام'} PKT"
+    return out
+
 
 def suno_btn(text, lang, label):
     """ایک کارڈ پر ایک سُنو بٹن (براؤزر کی speechSynthesis، بغیر چابی، بغیر خرچ)۔"""
@@ -155,7 +166,7 @@ def card(it, now, big=False):
             f'<img class="srclogo" src="../{logo}" alt="{H.escape(it["source"])} logo" width="{lw}" height="{lh}" loading="lazy">'
             f'<span class="src">{H.escape(it["source"])}</span>'
             f'<span class="chip {it["cat"]}">{CAT_LABEL[it["cat"]]}</span>'
-            f'<time datetime="{it["dt"].isoformat()}">{rel(it["dt"], now)} · {it["dt"].strftime("%d %b %Y, %I:%M %p")} PKT</time></div>')
+            f'<time datetime="{it["dt"].isoformat()}">{rel(it["dt"], now)} · {ur_date(it["dt"], with_time=True)}</time></div>')
     title = f'<h3><a href="{link}" target="_blank" rel="noopener">{H.escape(it["title"])}</a></h3>'
     desc = (f'<p>{H.escape(it["desc"])}</p>' if it["desc"] else "")
     readmore = f'<a class="readmore" href="{link}" target="_blank" rel="noopener">مکمل خبر {H.escape(it["source"])} پر پڑھیں →</a>'
@@ -195,7 +206,7 @@ def ed_card(it, now, idx, base_url):
     meta = (f'<div class="meta">'
             f'<span class="src">✍️ عثمان کلیرہ</span>'
             f'<span class="chip {it.get("cat", "pakistan")}">{CAT_LABEL[it.get("cat", "pakistan")]}</span>'
-            f'<time datetime="{it["date"]}">{rel(dt, now)} · {dt.strftime("%d %b %Y")} PKT</time></div>')
+            f'<time datetime="{it["date"]}">{rel(dt, now)} · {ur_date(dt)} PKT</time></div>')
     return (f'<article class="card cat-{it.get("cat", "pakistan")}" id="ed-{idx}">{meta}'
             f'<h3>{H.escape(it["title"])}</h3>'
             f'<p>{H.escape(it["body"])}</p>' + share_row({"title": it["title"], "link": link}) + suno_btn(it["title"] + "۔ " + it.get("body", ""), "ur", "🔊 سنو") + '</article>')
@@ -233,7 +244,7 @@ def newsletter_box(box_id=""):
 
 
 def page(title, desc, canon, h1, body_html, json_ld, active="index.html", ticker=""):
-    now_s = datetime.now(PKT).strftime("%d %B %Y, %I:%M %p PKT")
+    now_s = ur_date(datetime.now(PKT), with_time=True)
     fsecs = "".join(f'<li><a href="{c}.html">{CAT_LABEL[c]}</a></li>' for c in CATS)
     fsecs += '<li><a href="editorial.html">✍️ خصوصی خبریں</a></li>'
     fsecs += '<li><a href="live-tv.html">📺 لائیو ٹی وی</a></li>'
@@ -423,7 +434,7 @@ def main():
               "hasPart": [{"@type": "NewsArticle", "headline": i["title"],
                            "datePublished": i["dt"].isoformat(), "url": i["link"]} for i in lst[:10]]}
         body = (f'<p class="crumb"><a href="index.html">ہوم</a> / {CAT_LABEL[c]}</p>'
-                f'<p class="secupd">اپ ڈیٹ {now.strftime("%d %B %Y, %I:%M %p PKT")} · تازہ ترین خبر {rel(max(i["dt"] for i in lst), now)}</p>'
+                f'<p class="secupd">اپ ڈیٹ {ur_date(now, with_time=True)} · تازہ ترین خبر {rel(max(i["dt"] for i in lst), now)}</p>'
                 f'<div class="grid">{"".join(card(i, now) for i in lst)}</div>' if lst else
                 '<p>اس شعبے میں ابھی کوئی خبر نہیں — تھوڑی دیر بعد دوبارہ دیکھیں۔</p>')
         (out_dir / f"{c}.html").write_text(page(
@@ -464,7 +475,7 @@ def main():
         json.dumps(cricket_ld, ensure_ascii=False), "cricket.html"), encoding="utf-8")
 
     # ---- Global search page (تمام سرخیاں + خصوصی خبریں تلاش کریں) ----
-    search_index = [{"t": i["title"], "l": i["link"], "c": CAT_LABEL[i["cat"]], "s": i["source"], "d": i["dt"].strftime("%d %b %Y")} for i in items]
+    search_index = [{"t": i["title"], "l": i["link"], "c": CAT_LABEL[i["cat"]], "s": i["source"], "d": ur_date(i["dt"])} for i in items]
     for n, i in enumerate(ed_items):
         search_index.append({"t": i["title"], "l": BASE + "/ur/editorial.html#ed-" + str(n), "c": CAT_LABEL[i.get("cat", "pakistan")], "s": "✍️ عثمان کلیرہ", "d": i["date"]})
     search_json = json.dumps(search_index, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
