@@ -69,7 +69,11 @@ KW = {
 PK_KW = ["pakistan", "lahore", "karachi", "islamabad", "punjab", "sindh", "khyber", "balochistan", "peshawar", "quetta", "shehbaz", "imran khan", "pti", "pml-n", "ppp", "court", "parliament", "senate", "assembly", "supreme court", "ecp", "nab", "fbr", "army", "ISPR".lower(), "govt", "cabinet", "pm ", "president"]
 
 def clean(txt):
-    txt = H.unescape(re.sub(r"<[^>]+>", " ", txt or ""))
+    # Feed descriptions can embed <style>/<script> blocks (e.g. Dawn fuel-price
+    # widget CSS) — drop their contents, not just the tags, or raw CSS leaks
+    # into card summaries.
+    txt = re.sub(r"<(style|script)\b[^>]*>.*?</\1>", " ", txt or "", flags=re.I|re.S)
+    txt = H.unescape(re.sub(r"<[^>]+>", " ", txt))
     txt = re.sub(r"\s+", " ", txt).strip()
     # Source titles sometimes end with a stray comma (e.g. UR top story
     # "headline, ") — a trailing comma is never intentional in a headline.
@@ -361,7 +365,7 @@ def page(title, desc, canon, h1, body_html, json_ld, active="index.html", ticker
 {body_html}
 </main>
 {footer_html}
-<script src="script.js?v=20261205r1" defer></script>
+<script src="script.js?v=20261219r1" defer></script>
 <button id="totop" class="totop" type="button" aria-label="Back to top">↑</button>
 </body>
 </html>
@@ -420,7 +424,8 @@ def main():
         lst = by_cat[c][:4]
         if len(lst) < 2:
             continue
-        sections += f'<section><h2>{CAT_EMOJI[c]} {CAT_LABEL[c]} <span class="h2note">· newest {rel(max(i["dt"] for i in lst), now)}</span> <a class="more" href="{c}.html">More →</a></h2><div class="grid">{"".join(card(i, now) for i in lst)}</div></section>'
+        newest = max(i["dt"] for i in lst)
+        sections += f'<section><h2>{CAT_EMOJI[c]} {CAT_LABEL[c]} <span class="h2note" data-rel="{newest.isoformat()}" data-prefix="· newest ">· newest {rel(newest, now)}</span> <a class="more" href="{c}.html">More →</a></h2><div class="grid">{"".join(card(i, now) for i in lst)}</div></section>'
     cricket_strip = ('<section class="cstrip" id="cricket-strip" data-lang="en"><h2>🏏 Cricket live score</h2>'
                      '<div class="cbody"><p class="cloading">Loading live score…</p></div>'
                      '<p class="fine" id="cricket-src">Live scores: <a href="https://sportscore.com/cricket" target="_blank" rel="noopener">Powered by SportScore</a></p></section>')
@@ -472,7 +477,7 @@ def main():
               "url": f"{BASE}/{c}.html",
               "hasPart": [{"@type": "NewsArticle", "headline": i["title"], "datePublished": i["dt"].isoformat(), "url": i["link"]} for i in lst[:10]]}
         body = (f'<p class="crumb"><a href="index.html">Home</a> / {CAT_LABEL[c]}</p>'
-                f'<p class="secupd">Updated {now.strftime("%d %B %Y, %I:%M %p PKT")} · Newest story {rel(max(i["dt"] for i in lst), now)}</p>'
+                f'<p class="secupd">Updated {now.strftime("%d %B %Y, %I:%M %p PKT")} · <span data-rel="{max(i["dt"] for i in lst).isoformat()}" data-prefix="Newest story ">Newest story {rel(max(i["dt"] for i in lst), now)}</span></p>'
                 f'<div class="grid">{"".join(card(i, now) for i in lst)}</div>' if lst else
                 '<p>No stories in this section yet — check back soon.</p>')
         (out_dir / f"{c}.html").write_text(page(

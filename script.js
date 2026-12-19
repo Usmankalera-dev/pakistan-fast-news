@@ -29,6 +29,14 @@
       parts[0] = relText(dt);
       el.textContent = parts.join(" · ");
     });
+    // Section-header / category "newest Xh ago" labels carry data-rel (ISO
+    // datetime of the newest story) + data-prefix, so they tick live too
+    // instead of contradicting the recomputed cards below them.
+    document.querySelectorAll("[data-rel]").forEach(function (el) {
+      var dt = new Date(el.getAttribute("data-rel"));
+      if (isNaN(dt.getTime())) return;
+      el.textContent = (el.getAttribute("data-prefix") || "") + relText(dt);
+    });
   }
   relTick(); setInterval(relTick, 30000);
   var q = document.getElementById("q");
