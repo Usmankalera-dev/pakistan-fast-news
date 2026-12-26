@@ -79,6 +79,18 @@ def clean(txt):
     # "headline, ") — a trailing comma is never intentional in a headline.
     return txt.rstrip(",،").strip()
 
+def fix_desc(desc, title):
+    # The News descriptions repeat the headline then glue the body straight
+    # onto it ("...unrest risksOusted Bangladeshi Prime Minister..."), and
+    # glue sentences after full stops ("announced.The deaths..."). Strip a
+    # leading copy of the title (apostrophe/dash variants normalised, since
+    # the title uses ' where the description uses ’) and space the stops.
+    norm = lambda s: s.translate(str.maketrans("’‘“”–—", "''\"\"--"))
+    if title and norm(desc[:len(title)]) == norm(title):
+        desc = desc[len(title):].lstrip(" .:-")
+    desc = re.sub(r"(?<![A-Z])([.!?])([A-Z])", r"\1 \2", desc)
+    return desc.strip()
+
 def categorize(title, desc, feed_cat):
     if feed_cat:
         return feed_cat
@@ -125,7 +137,7 @@ def fetch():
                 dt = dt.replace(tzinfo=timezone.utc)
             dt = dt.astimezone(PKT)
             raw_desc = it.findtext("description") or ""
-            desc = clean(raw_desc)[:400]
+            desc = fix_desc(clean(raw_desc), title)[:400]
             img = None
             mc = it.find("media:content", NS)
             if mc is None:
