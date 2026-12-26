@@ -151,6 +151,7 @@ html[dir="rtl"] h1,html[dir="rtl"] h2{line-height:1.9}
 .fday i{display:block;font-style:normal;color:var(--muted);font-size:12.5px}
 .fday b{display:block;font-size:14.5px}
 .tsrc{font-size:12.5px;color:var(--faint);padding-top:9px}
+.wstale{display:inline-block;color:var(--muted);font-size:12px;white-space:nowrap;align-self:center}
 @media(max-width:640px){.tlabel{font-size:13px}.trow{padding:8px 0;grid-template-columns:100px minmax(0,1fr)}.trow-fx,.trow-fc,.trow-pr,.trow-wx{grid-template-columns:minmax(0,1fr);row-gap:4px}.trow-fx .tlabel,.trow-fc .tlabel,.trow-pr .tlabel,.trow-wx .tlabel{padding-top:0}.fxchip{font-size:12.5px;padding:3px 9px}.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.ptime{text-align:center}#w-weather{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.wcity{margin:0;text-align:center}}
 
 /* Phase 4: theme toggle + share buttons */

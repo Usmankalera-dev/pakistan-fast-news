@@ -4,6 +4,19 @@
   var clock = document.getElementById("clock");
   function tick() {
     if (!clock) return;
+    if (document.documentElement.lang && document.documentElement.lang.indexOf("ur") === 0) {
+      // Urdu header clock: manual weekday/month names + صبح/شام (same style as
+      // build_urdu.py ur_date) — toLocaleString("ur-PK") is unreliable across
+      // browsers (some fall back to English / keep AM-PM), so map it ourselves.
+      var d = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Karachi" }));
+      var wdUr = ["اتوار", "پیر", "منگل", "بدھ", "جمعرات", "جمعہ", "ہفتہ"];
+      var moUr = ["جنوری", "فروری", "مارچ", "اپریل", "مئی", "جون", "جولائی", "اگست", "ستمبر", "اکتوبر", "نومبر", "دسمبر"];
+      var h = d.getHours(), ap = h < 12 ? "صبح" : "شام";
+      h = h % 12; if (h === 0) h = 12;
+      clock.textContent = wdUr[d.getDay()] + "، " + String(d.getDate()).padStart(2, "0") + " " + moUr[d.getMonth()] +
+        "، " + String(h).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + " " + ap + " PKT";
+      return;
+    }
     clock.textContent = new Date().toLocaleString("en-GB", {
       timeZone: "Asia/Karachi", weekday: "short", day: "2-digit", month: "short",
       hour: "2-digit", minute: "2-digit", hour12: true
@@ -196,20 +209,59 @@
       $("w-gold").textContent = (ur ? "24 قیراط " : "24k ") + fmt(g24) + " · " + (ur ? "22 قیراط " : "22k ") + fmt(g22) + (ur ? " (تخمینہ)" : " (est.)");
     } else { $("w-gold").textContent = "—"; }
     var wc = { 0: "☀️", 1: "🌤️", 2: "⛅", 3: "☁️", 45: "🌫️", 48: "🌫️", 51: "🌦️", 53: "🌦️", 55: "🌦️", 61: "🌧️", 63: "🌧️", 65: "🌧️", 71: "❄️", 73: "❄️", 75: "❄️", 95: "⛈️" };
-    if (wxx && wxx.length >= 7) {
-      var names = ur ? ["لاہور", "کراچی", "اسلام آباد", "ملتان", "پشاور", "کوئٹہ", "فیصل آباد"] : ["Lahore", "Karachi", "Islamabad", "Multan", "Peshawar", "Quetta", "Faisalabad"];
-      $("w-weather").innerHTML = wxx.map(function (c, i) { return '<span class="wcity">' + names[i] + ' <b>' + Math.round(c.current.temperature_2m) + '°C</b> ' + (wc[c.current.weather_code] || "") + '</span>'; }).join("");
-    } else { $("w-weather").textContent = "—"; }
+    // Weather cache: Open-Meteo rate-limits per IP (HTTP 429 seen 2026-12-26),
+    // which left weather + forecast blank. Keep the last good response in
+    // localStorage and show it (marked cached, max 72h old) instead of "—".
     var f = res[4];
+    function wxOk(v) { return v && v.length >= 7 && v.every(function (c) { return c && c.current && c.current.temperature_2m != null; }); }
+    function fcOk(v) { return v && v.daily && v.daily.time && v.daily.time.length >= 7 && v.daily.temperature_2m_max && v.daily.temperature_2m_min; }
+    var wxStale = null, fcStale = null;
+    if (wxOk(wxx) || fcOk(f)) {
+      try {
+        var prev = JSON.parse(localStorage.getItem("pfn-weather-cache") || "null") || {};
+        localStorage.setItem("pfn-weather-cache", JSON.stringify({
+          wx: wxOk(wxx) ? wxx : (prev.wx || null),
+          wxTs: wxOk(wxx) ? Date.now() : (prev.wxTs || prev.ts || null),
+          fc: fcOk(f) ? f : (prev.fc || null),
+          fcTs: fcOk(f) ? Date.now() : (prev.fcTs || prev.ts || null)
+        }));
+      } catch (e) {}
+    }
+    if (!wxOk(wxx) || !fcOk(f)) {
+      try {
+        var cached = JSON.parse(localStorage.getItem("pfn-weather-cache") || "null");
+        if (cached) {
+          var wTs = cached.wxTs || cached.ts, fTs = cached.fcTs || cached.ts;
+          if (!wxOk(wxx) && wxOk(cached.wx) && wTs && (Date.now() - wTs) < 72 * 3600 * 1000) { wxx = cached.wx; wxStale = wTs; }
+          if (!fcOk(f) && fcOk(cached.fc) && fTs && (Date.now() - fTs) < 72 * 3600 * 1000) { f = cached.fc; fcStale = fTs; }
+        }
+      } catch (e) {}
+    }
+    function staleNote(ts) {
+      if (ur) {
+        var d = new Date(new Date(ts).toLocaleString("en-US", { timeZone: "Asia/Karachi" }));
+        var moUr = ["جنوری", "فروری", "مارچ", "اپریل", "مئی", "جون", "جولائی", "اگست", "ستمبر", "اکتوبر", "نومبر", "دسمبر"];
+        var h = d.getHours(), ap = h < 12 ? "صبح" : "شام";
+        h = h % 12; if (h === 0) h = 12;
+        return '<span class="wstale">(محفوظ شدہ ' + String(d.getDate()).padStart(2, "0") + " " + moUr[d.getMonth()] +
+          "، " + String(h).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + " " + ap + ' PKT)</span>';
+      }
+      var when = new Date(ts).toLocaleString("en-GB", { timeZone: "Asia/Karachi", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: true });
+      return '<span class="wstale">(cached ' + when + ' PKT)</span>';
+    }
+    if (wxOk(wxx)) {
+      var names = ur ? ["لاہور", "کراچی", "اسلام آباد", "ملتان", "پشاور", "کوئٹہ", "فیصل آباد"] : ["Lahore", "Karachi", "Islamabad", "Multan", "Peshawar", "Quetta", "Faisalabad"];
+      $("w-weather").innerHTML = wxx.map(function (c, i) { return '<span class="wcity">' + names[i] + ' <b>' + Math.round(c.current.temperature_2m) + '°C</b> ' + (wc[c.current.weather_code] || "") + '</span>'; }).join("") + (wxStale ? staleNote(wxStale) : "");
+    } else { $("w-weather").textContent = "—"; }
     var fel = document.getElementById("w-forecast");
-    if (f && f.daily && f.daily.time && f.daily.time.length >= 7 && fel) {
+    if (fcOk(f) && fel) {
       var wdEn = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
       var wdUr = ["اتوار", "پیر", "منگل", "بدھ", "جمعرات", "جمعہ", "ہفتہ"];
       var rows = f.daily.time.map(function (ds, i) {
         var p = ds.split("-"), dow = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay();
         return '<span class="fday"><i>' + (ur ? wdUr[dow] : wdEn[dow]) + '</i><b>' + Math.round(f.daily.temperature_2m_max[i]) + '°/' + Math.round(f.daily.temperature_2m_min[i]) + '°</b>' + (wc[f.daily.weather_code[i]] || "") + '</span>';
       });
-      fel.innerHTML = rows.join("");
+      fel.innerHTML = rows.join("") + (fcStale ? staleNote(fcStale) : "");
     }
     var prAll = res[3];
     if (prAll) { cities.forEach(function (c, i) { if (prAll[i] && prAll[i].timings) prayerData[c] = prAll[i].timings; }); }
